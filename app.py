@@ -117,18 +117,31 @@ with right:
             st.markdown(f"**Q:** {safe(q)}")
             if r["status"] == "answered":
                 st.markdown(f"**Answer:** {safe(r['answer'])}")
-                pages = ", ".join(str(c["page"]) for c in r["citations"])
-                st.caption(f"Source page(s): {pages}")
+                # The passage Gemini actually cited: the one that contains its quote.
+                cited = next((c for c in r["citations"] if c["quote_verified"]),
+                             r["citations"][0])
+                pages = [cited["page"]] + [c["page"] for c in r["citations"] if c is not cited]
+                st.caption("Source page(s): " + ", ".join(str(p) for p in pages))
                 if not r.get("quote_verified"):
                     st.caption("⚠️ The model's quote could not be matched word-for-word; "
                                "check the source passage below.")
-                for c in r["citations"]:
-                    with st.expander(f"Source · page {c['page']} · {c['source']} "
-                                     f"(similarity {c['score']:.2f})"):
-                        if c["quote"]:
-                            st.markdown(f"> {safe(c['quote'])}")
-                            st.caption("Full retrieved passage:")
-                        st.markdown(safe(c["text"]))
+                # 1) Show the cited passage first, with its exact quote.
+                st.markdown(f"**📌 Cited source** · page {cited['page']} · {safe(cited['source'])} "
+                            f"(similarity {cited['score']:.2f})")
+                if cited["quote"]:
+                    st.markdown(f"> {safe(cited['quote'])}")
+                with st.expander("Full cited passage"):
+                    st.markdown(safe(cited["text"]))
+
+                # 2) Everything else retrieval found, collapsed, so the user can audit it.
+                others = [h for h in r.get("retrieved", []) if h["text"] != cited["text"]]
+                listed = {c["text"] for c in r["citations"]}
+                if others:
+                    with st.expander(f"Other retrieved passages ({len(others)})"):
+                        for h in others:
+                            tag = " · also listed by Gemini" if h["text"] in listed else ""
+                            st.caption(f"Page {h['page']} · similarity {h['score']:.2f}{tag}")
+                            st.markdown(safe(h["text"][:400]) + "...")
             elif r["status"] == "not_found":
                 st.error(config.NOT_FOUND)
                 st.caption(r.get("reason", "") + f" Best similarity: {r.get('best_score', 0):.2f}.")

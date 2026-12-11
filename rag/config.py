@@ -27,7 +27,7 @@ TOP_K = 4                 # how many passages we send to Gemini at most
 SIM_THRESHOLD = float(os.getenv("SIM_THRESHOLD", "0.55"))  # below this = "not relevant"
 
 # ---- LLM -----------------------------------------------------------------------
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 NOT_FOUND = "Not found in document."
 
 

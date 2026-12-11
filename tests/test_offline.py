@@ -13,7 +13,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rag.chunker import chunk_pages                       # noqa: E402
-from rag.generator import LLMAnswer                        # noqa: E402
+from rag.generator import LLMAnswer, call_with_retry, generate_answer  # noqa: E402
 from rag.pdf_loader import PDFError, extract_pages         # noqa: E402
 from rag.pipeline import answer_question                   # noqa: E402
 from rag.retriever import VectorIndex                      # noqa: E402
@@ -110,6 +110,56 @@ def test_fake_quote_is_flagged():
                                   quote="Employees get 45 days of vacation."))
     r = answer_question("how many days of paid vacation leave", idx, emb, client, threshold=0.3)
     assert r["status"] == "answered" and not r["quote_verified"]
+
+
+class FlakyClient(FakeClient):
+    """Fails with a 503 'UNAVAILABLE' error the first `failures` times, then works."""
+    def __init__(self, answer, failures, code=503):
+        super().__init__(answer)
+        self.failures, self.code = failures, code
+
+    def _gen(self, **kwargs):
+        self.calls += 1
+        if self.calls <= self.failures:
+            err = Exception(f"{self.code} UNAVAILABLE. The model is overloaded.")
+            err.code = self.code
+            raise err
+        return SimpleNamespace(parsed=self._answer, text="")
+
+
+def test_retry_on_503_then_success():
+    waits = []
+    ok = LLMAnswer(found=True, answer="20 days.", used_passages=[1], quote="")
+    client = FlakyClient(ok, failures=2)
+    out = generate_answer(client, "q", [{"page": 1, "text": "t"}], sleep=waits.append)
+    assert out.answer == "20 days." and client.calls == 3
+    assert waits == [2, 4]                      # exponential backoff
+
+
+def test_retry_gives_up_after_3_retries():
+    waits = []
+    client = FlakyClient(LLMAnswer(found=False, answer="", used_passages=[], quote=""), failures=99)
+    try:
+        generate_answer(client, "q", [{"page": 1, "text": "t"}], sleep=waits.append)
+        raise AssertionError("should have raised")
+    except Exception as exc:
+        assert getattr(exc, "code", None) == 503
+    assert client.calls == 4 and waits == [2, 4, 8]
+
+
+def test_no_retry_on_permanent_error():
+    waits, calls = [], []
+
+    def bad_key():
+        calls.append(1)
+        err = Exception("400 INVALID_ARGUMENT. API key not valid.")
+        err.code = 400
+        raise err
+    try:
+        call_with_retry(bad_key, sleep=waits.append)
+    except Exception:
+        pass
+    assert len(calls) == 1 and waits == []      # wrong key: fail fast, no waiting
 
 
 if __name__ == "__main__":
