@@ -1,0 +1,7 @@
+# Tested target: Python 3.11 (64-bit) on Windows 11
+streamlit>=1.40
+pymupdf>=1.24.3
+sentence-transformers>=3.0
+numpy>=1.26
+google-genai>=1.0
+python-dotenv>=1.0

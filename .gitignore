@@ -1,0 +1,27 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+secrets.toml
+.streamlit/secrets.toml
+
+# Python / virtual env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Documents: we commit the script that builds the public samples, not PDFs.
+# This prevents private or uploaded documents from being pushed by accident.
+*.pdf
+documents/*.pdf
+
+# Model caches / OS / editor files
+.cache/
+.huggingface/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

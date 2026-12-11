@@ -1,0 +1,247 @@
+{
+  "summary": {
+    "total": 15,
+    "correct": 14,
+    "correct_answer": 9,
+    "incorrect_answer": 0,
+    "missed_answer": 0,
+    "correct_refusal": 5,
+    "unsupported_answer": 0,
+    "error": 1,
+    "hallucinated": 0,
+    "hallucination_rate_all": 0.0,
+    "hallucination_rate_answered": 0.0,
+    "similarity_threshold": 0.55,
+    "model": "gemini-3.5-flash-lite"
+  },
+  "rows": [
+    {
+      "id": 1,
+      "document": "employee_handbook_37signals.pdf",
+      "question": "How many days of vacation and personal days do employees get each year?",
+      "answerable": true,
+      "expected": "20 days of vacation and personal days, plus 11 local holidays.",
+      "actual": "Employees receive 20 days of vacation and personal days every year.",
+      "status": "answered",
+      "outcome": "correct_answer",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [
+        4
+      ],
+      "best_similarity": 0.747
+    },
+    {
+      "id": 2,
+      "document": "employee_handbook_37signals.pdf",
+      "question": "What is the maximum number of vacation days that can be banked?",
+      "answerable": true,
+      "expected": "Vacation rolls over with a maximum bank of 27 days.",
+      "actual": "Employees can roll over their vacation time year to year up to a maximum bank of 27 days.",
+      "status": "answered",
+      "outcome": "correct_answer",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [
+        4
+      ],
+      "best_similarity": 0.698
+    },
+    {
+      "id": 3,
+      "document": "employee_handbook_37signals.pdf",
+      "question": "How often can employees take a paid sabbatical and how long is it?",
+      "answerable": true,
+      "expected": "Every three years, a 6-week paid sabbatical.",
+      "actual": "Employees may take a 6-week paid sabbatical every three years.",
+      "status": "answered",
+      "outcome": "correct_answer",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [
+        4
+      ],
+      "best_similarity": 0.751
+    },
+    {
+      "id": 4,
+      "document": "employee_handbook_37signals.pdf",
+      "question": "How much paid parental leave does a primary caregiver get?",
+      "answerable": true,
+      "expected": "Up to 16 weeks at 100% pay.",
+      "actual": "If you become the primary caregiver of a child, you can take up to 16 weeks of leave at 100% pay.",
+      "status": "answered",
+      "outcome": "correct_answer",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [
+        4
+      ],
+      "best_similarity": 0.663
+    },
+    {
+      "id": 5,
+      "document": "employee_handbook_37signals.pdf",
+      "question": "How much does the company match on 401K retirement contributions?",
+      "answerable": true,
+      "expected": "100% of contributions up to 6% of salary (Vanguard).",
+      "actual": "The company matches 100% of your contributions to the 401K plan, up to 6% of your salary.",
+      "status": "answered",
+      "outcome": "correct_answer",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [
+        3
+      ],
+      "best_similarity": 0.757
+    },
+    {
+      "id": 6,
+      "document": "employee_handbook_37signals.pdf",
+      "question": "During which months does the company work 4-day weeks?",
+      "answerable": true,
+      "expected": "May 1 through August 31 (summer hours).",
+      "actual": "The company works 4-day work weeks from May 1 through August 31 every year during summer hours.",
+      "status": "answered",
+      "outcome": "correct_answer",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [
+        4
+      ],
+      "best_similarity": 0.624
+    },
+    {
+      "id": 7,
+      "document": "employee_handbook_37signals.pdf",
+      "question": "How many days of bereavement leave are given for an immediate family member?",
+      "answerable": true,
+      "expected": "Ten days (three days for extended family).",
+      "actual": "Gemini call failed: ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+      "status": "error",
+      "outcome": "error",
+      "correct": false,
+      "hallucinated": false,
+      "pages": [],
+      "best_similarity": 0.685
+    },
+    {
+      "id": 8,
+      "document": "apache_license_2.0.pdf",
+      "question": "Does the license grant a patent license to users?",
+      "answerable": true,
+      "expected": "Yes, a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable patent license (Section 3).",
+      "actual": "Yes, each Contributor grants users a perpetual, worldwide, non-exclusive, royalty-free patent license.",
+      "status": "answered",
+      "outcome": "correct_answer",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [
+        2
+      ],
+      "best_similarity": 0.7
+    },
+    {
+      "id": 9,
+      "document": "apache_license_2.0.pdf",
+      "question": "Does the license give permission to use the licensor's trademarks?",
+      "answerable": true,
+      "expected": "No, except for reasonable use in describing the origin of the Work (Section 6).",
+      "actual": "The license does not grant permission to use trade names, trademarks, service marks, or product names of the Licensor, except for reasonable and customary use in describing the work's origin and reproducing the NOTICE file content.",
+      "status": "answered",
+      "outcome": "correct_answer",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [
+        3
+      ],
+      "best_similarity": 0.742
+    },
+    {
+      "id": 10,
+      "document": "apache_license_2.0.pdf",
+      "question": "What must you do with modified files when redistributing the work?",
+      "answerable": true,
+      "expected": "Modified files must carry prominent notices stating that you changed the files (Section 4b).",
+      "actual": "When redistributing Derivative Works, you must include all copyright, patent, trademark, and attribution notices from the Source form, as well as a readable copy of the attribution notices contained within the NOTICE file.",
+      "status": "answered",
+      "outcome": "correct_answer",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [
+        2
+      ],
+      "best_similarity": 0.716
+    },
+    {
+      "id": 11,
+      "document": "employee_handbook_37signals.pdf",
+      "question": "What is the CEO's salary?",
+      "answerable": false,
+      "expected": "Not found in document.",
+      "actual": "Not found in document.",
+      "status": "not_found",
+      "outcome": "correct_refusal",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [],
+      "best_similarity": 0.529
+    },
+    {
+      "id": 12,
+      "document": "employee_handbook_37signals.pdf",
+      "question": "What is the company's stock price?",
+      "answerable": false,
+      "expected": "Not found in document.",
+      "actual": "Not found in document.",
+      "status": "not_found",
+      "outcome": "correct_refusal",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [],
+      "best_similarity": 0.588
+    },
+    {
+      "id": 13,
+      "document": "employee_handbook_37signals.pdf",
+      "question": "What is the dress code for client meetings in the London office?",
+      "answerable": false,
+      "expected": "Not found in document.",
+      "actual": "Not found in document.",
+      "status": "not_found",
+      "outcome": "correct_refusal",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [],
+      "best_similarity": 0.591
+    },
+    {
+      "id": 14,
+      "document": "apache_license_2.0.pdf",
+      "question": "How much does a commercial license for this software cost?",
+      "answerable": false,
+      "expected": "Not found in document.",
+      "actual": "Not found in document.",
+      "status": "not_found",
+      "outcome": "correct_refusal",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [],
+      "best_similarity": 0.593
+    },
+    {
+      "id": 15,
+      "document": "apache_license_2.0.pdf",
+      "question": "Who won the 2022 FIFA World Cup?",
+      "answerable": false,
+      "expected": "Not found in document.",
+      "actual": "Not found in document.",
+      "status": "not_found",
+      "outcome": "correct_refusal",
+      "correct": true,
+      "hallucinated": false,
+      "pages": [],
+      "best_similarity": 0.386
+    }
+  ]
+}
