@@ -185,3 +185,7 @@ adding retry with exponential backoff, and the rerun scored 15/15.
 - No OCR for scanned PDFs; one document at a time; brute-force search (fine for small documents).
 - Possible improvements: hybrid keyword + vector search (BM25), re-ranking, multi-document indexing,
   caching embeddings to disk.
+  <img width="1340" height="852" alt="image" src="https://github.com/user-attachments/assets/02a9941e-ad50-42bb-b707-cca9705a3355" />
+  <img width="1387" height="396" alt="image" src="https://github.com/user-attachments/assets/70dc1656-869b-4743-a920-dee55f84b5de" />
+
+
