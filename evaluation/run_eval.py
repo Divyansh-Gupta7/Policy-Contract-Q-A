@@ -53,7 +53,7 @@ def classify(q: dict, r: dict) -> str:
 
 def main() -> None:
     key = config.get_api_key()
-    if not key:
+    if not key and not config.USE_OLLAMA:
         sys.exit("GEMINI_API_KEY is not set. Create .env from .env.example first.")
     questions = json.loads((ROOT / "evaluation" / "test_questions.json").read_text("utf-8"))
     embedder, client = Embedder(), make_client(key)
@@ -81,7 +81,7 @@ def main() -> None:
         })
         print(f"[{q['id']:>2}] {outcome:<18} sim={rows[-1]['best_similarity']:.2f} "
               f"pages={rows[-1]['pages']}  {r['answer'][:90]}")
-        time.sleep(DELAY_SECONDS)
+        time.sleep(0 if config.USE_OLLAMA else DELAY_SECONDS)
 
     n = len(rows)
     count = lambda o: sum(r["outcome"] == o for r in rows)          # noqa: E731
@@ -95,14 +95,14 @@ def main() -> None:
         "hallucinated": halluc,
         "hallucination_rate_all": round(halluc / n, 3),
         "hallucination_rate_answered": round(halluc / answered, 3) if answered else 0.0,
-        "similarity_threshold": config.SIM_THRESHOLD, "model": config.GEMINI_MODEL,
+        "similarity_threshold": config.SIM_THRESHOLD, "model": config.ACTIVE_MODEL,
     }
     out = ROOT / "evaluation"
     (out / "results.json").write_text(json.dumps({"summary": summary, "rows": rows}, indent=2),
                                       encoding="utf-8")
 
     md = ["# Evaluation results (actual run)", "",
-          f"Model: `{config.GEMINI_MODEL}` · Embeddings: `{config.EMBED_MODEL}` · "
+          f"Model: `{config.ACTIVE_MODEL}` · Embeddings: `{config.EMBED_MODEL}` · "
           f"Threshold: {config.SIM_THRESHOLD}", "",
           "| # | Question | Expected | Actual | Outcome | Hallucinated | Page(s) | Best sim |",
           "|---|---|---|---|---|---|---|---|"]

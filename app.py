@@ -27,7 +27,7 @@ def get_embedder() -> Embedder:
 
 
 @st.cache_resource
-def get_client(api_key: str):
+def get_client(api_key: str | None):
     return make_client(api_key)
 
 
@@ -44,17 +44,21 @@ st.caption("Upload a policy or contract PDF and ask questions. Answers come **on
 
 # ---------- sidebar: settings + key status ----------
 api_key = config.get_api_key()
+llm_ready = config.USE_OLLAMA or bool(api_key)   # Ollama runs locally and needs no key
 with st.sidebar:
     st.header("Settings")
     threshold = st.slider("Similarity threshold", 0.0, 1.0, config.SIM_THRESHOLD, 0.01,
                           help="Passages scoring below this are treated as irrelevant.")
     top_k = st.slider("Passages sent to Gemini (top-k)", 1, 8, config.TOP_K)
     st.divider()
-    if api_key:
-        st.success("Gemini API key loaded from .env")   # never display the key itself
+    if config.USE_OLLAMA:
+        st.success(f"Provider: Ollama (local) · `{config.OLLAMA_MODEL}`")
+        st.caption("Runs on this computer; passages never leave it. Make sure Ollama is running.")
+    elif api_key:
+        st.success("Provider: Gemini (cloud) · API key loaded from .env")  # never show the key
     else:
         st.error("GEMINI_API_KEY missing. Copy .env.example to .env and add your key.")
-    st.caption(f"LLM: `{config.GEMINI_MODEL}`  \nEmbeddings: `{config.EMBED_MODEL}` (local)")
+    st.caption(f"LLM: `{config.ACTIVE_MODEL}`  \nEmbeddings: `{config.EMBED_MODEL}` (local)")
 
 left, right = st.columns([1, 2], gap="large")
 
@@ -101,10 +105,11 @@ with right:
     if ask:
         if st.session_state.index is None:
             st.warning("Upload a PDF first.")
-        elif not api_key:
+        elif not llm_ready:
             st.warning("Add GEMINI_API_KEY to your .env file and restart the app.")
         elif question.strip():
-            with st.spinner("Retrieving passages and asking Gemini..."):
+            llm_name = "the local Llama model" if config.USE_OLLAMA else "Gemini"
+            with st.spinner(f"Retrieving passages and asking {llm_name}..."):
                 result = answer_question(question, st.session_state.index, get_embedder(),
                                          get_client(api_key), top_k=top_k, threshold=threshold)
             st.session_state.history.insert(0, (question, result))

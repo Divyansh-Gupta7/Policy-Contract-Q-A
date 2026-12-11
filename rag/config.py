@@ -27,7 +27,14 @@ TOP_K = 4                 # how many passages we send to Gemini at most
 SIM_THRESHOLD = float(os.getenv("SIM_THRESHOLD", "0.55"))  # below this = "not relevant"
 
 # ---- LLM -----------------------------------------------------------------------
+# Which LLM answers the question: "gemini" (cloud, default) or "ollama" (local Llama).
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2")
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_TIMEOUT = 180      # seconds; a local model on CPU can be slow
+USE_OLLAMA = LLM_PROVIDER == "ollama"
+ACTIVE_MODEL = f"ollama/{OLLAMA_MODEL}" if USE_OLLAMA else GEMINI_MODEL
 NOT_FOUND = "Not found in document."
 
 

@@ -8,17 +8,22 @@ Anti-hallucination layers used here:
 4. Gemini only returns passage NUMBERS + a short quote. Page numbers and source text
    are filled in later by Python from our own metadata, so citations cannot be invented.
 
+Providers: Gemini (cloud, default) or Ollama (local Llama, LLM_PROVIDER=ollama in .env).
+Both get the SAME system prompt, the same passages and the same JSON schema, and both answers
+go through the same Python citation checks in pipeline.py.
+
 Reliability: if Gemini is temporarily busy (HTTP 503 / 429), we wait and retry with
 exponential backoff (2s, 4s, 8s) instead of failing the user's question at once.
 """
 import json
 import time
+import urllib.request
 
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
-from rag.config import GEMINI_MODEL
+from rag.config import GEMINI_MODEL, OLLAMA_MODEL, OLLAMA_TIMEOUT, OLLAMA_URL, USE_OLLAMA
 
 # Retry settings for temporary Gemini errors.
 MAX_RETRIES = 3            # retries AFTER the first attempt -> at most 4 calls
@@ -43,7 +48,42 @@ class LLMAnswer(BaseModel):
     quote: str
 
 
-def make_client(api_key: str) -> genai.Client:
+class OllamaClient:
+    """Talks to a local Ollama server over its REST API (standard library only, no new package).
+    Nothing leaves the computer: the passages and question go to localhost."""
+    def __init__(self, model: str = OLLAMA_MODEL, url: str = OLLAMA_URL,
+                 timeout: int = OLLAMA_TIMEOUT):
+        self.model, self.url, self.timeout = model, url.rstrip("/"), timeout
+
+    def _post(self, payload: dict) -> dict:
+        req = urllib.request.Request(self.url + "/api/chat", method="POST",
+                                     data=json.dumps(payload).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # localhost: no proxy
+            with opener.open(req, timeout=self.timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except OSError as exc:  # connection refused, timeout, HTTP 404 (model not pulled)...
+            raise RuntimeError(f"Ollama call failed ({exc}). Is Ollama running, and is the model "
+                               f"'{self.model}' pulled? Check with: ollama list") from exc
+
+    def generate(self, question: str, passages: list[dict]) -> LLMAnswer:
+        payload = {
+            "model": self.model,
+            "stream": False,
+            "format": LLMAnswer.model_json_schema(),   # force JSON in our exact schema
+            "options": {"temperature": 0},
+            "messages": [{"role": "system", "content": SYSTEM_INSTRUCTION},
+                         {"role": "user", "content": build_prompt(question, passages)}],
+        }
+        data = self._post(payload)
+        return LLMAnswer(**json.loads(data["message"]["content"]))
+
+
+def make_client(api_key: str | None = None):
+    """Return the client for the provider chosen in .env (LLM_PROVIDER)."""
+    if USE_OLLAMA:
+        return OllamaClient()
     return genai.Client(api_key=api_key)
 
 
@@ -81,6 +121,9 @@ def call_with_retry(fn, max_retries: int = MAX_RETRIES,
 
 def generate_answer(client: genai.Client, question: str, passages: list[dict],
                     model: str = GEMINI_MODEL, sleep=time.sleep) -> LLMAnswer:
+    if isinstance(client, OllamaClient):
+        return client.generate(question, passages)
+
     def call():
         return client.models.generate_content(
             model=model,

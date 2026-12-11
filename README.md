@@ -19,6 +19,8 @@ the document**, shows the **page number and quoted source passage** for every an
 - Quote verification: the model's quote must appear word-for-word in the cited passage
 - **Cited source shown first:** the passage that contains the verified quote is shown as "Cited source";
   the other retrieved passages sit in a collapsed "Other retrieved passages" section for auditing
+- **Two LLM providers:** Gemini (cloud, default) or a local Llama model through **Ollama**
+  (`LLM_PROVIDER=ollama`), with the same prompt, JSON schema and citation checks
 - **Retry with exponential backoff:** temporary Gemini errors (503 / 429 / UNAVAILABLE) are retried
   after 2s, 4s and 8s (max 3 retries); permanent errors (bad key, wrong model) fail immediately
 - Two-gate "Not found in document" logic
@@ -50,7 +52,7 @@ Question ──► embedder.embed_query ──► cosine top-k ──► Gate 1:
 | `rag/chunker.py` | Sliding-window chunking with overlap, keeps `source` + `page` |
 | `rag/embedder.py` | Sentence-Transformers wrapper (normalised vectors) |
 | `rag/retriever.py` | `VectorIndex`: cosine similarity with NumPy, top-k + threshold |
-| `rag/generator.py` | Gemini call, strict system prompt, JSON schema, retry with backoff |
+| `rag/generator.py` | Gemini or Ollama call, strict system prompt, JSON schema, retry with backoff |
 | `rag/pipeline.py` | Glue used by both the app and the evaluation |
 | `evaluation/` | 15 questions, eval runner, actual results |
 | `documents/make_sample_pdfs.py` | Builds the public test PDFs |
@@ -67,6 +69,7 @@ Question ──► embedder.embed_query ──► cosine top-k ──► Gate 1:
 | **bge-small-en-v1.5** | Free, local, CPU-friendly (~130 MB), strong retrieval quality, 512-token input fits our 500-token chunks (all-MiniLM-L6-v2 truncates at 256) | First run downloads the model |
 | **NumPy cosine similarity** | One matrix-vector product; a document has tens–hundreds of chunks, so a vector DB/FAISS adds nothing | Brute force is O(n); for millions of chunks use FAISS / a vector DB |
 | **Gemini (`gemini-3.5-flash-lite`) via `google-genai`** | Official SDK, free tier, fast, supports JSON schema output; set by `GEMINI_MODEL` in `.env` | Needs internet + API key |
+| **Optional Ollama (Llama 3.2)** | Fully local and free: passages never leave the computer, no API key, no rate limits. Called over Ollama's REST API with the Python standard library, so no extra package | Slower on CPU and a 3B model is less accurate than Gemini |
 | **Retry with backoff** | Free-tier Gemini sometimes returns 503 (overloaded); waiting 2s → 4s → 8s recovers without hammering the server | A busy server can add up to ~14s to one answer |
 | **python-dotenv** | Keeps the key out of code; standard 12-factor practice | — |
 | **No LangChain** | We implement every RAG step ourselves so it can be explained | More of our own code |
@@ -94,6 +97,13 @@ python documents/make_sample_pdfs.py  # builds the two public sample PDFs
 python tests/test_offline.py          # quick sanity tests
 python -m streamlit run app.py        # opens http://localhost:8501
 ```
+
+### Optional: run with a local Llama model (Ollama)
+```powershell
+ollama list                           # check the model is installed (else: ollama pull llama3.2)
+```
+In `.env` set `LLM_PROVIDER=ollama` (and optionally `OLLAMA_MODEL=llama3.2`), then restart the app.
+The sidebar shows which provider is active. Set `LLM_PROVIDER=gemini` to switch back.
 
 ## Sample documents (public)
 - 37signals Employee Handbook — https://github.com/basecamp/handbook

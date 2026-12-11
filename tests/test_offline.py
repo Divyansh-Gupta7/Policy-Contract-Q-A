@@ -4,6 +4,7 @@ Run from the project root:  python tests/test_offline.py
 A fake embedder (word hashing) and a fake Gemini client stand in for the real ones,
 so we can test chunking, validation, retrieval gating and citation building.
 """
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,7 +14,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rag.chunker import chunk_pages                       # noqa: E402
-from rag.generator import LLMAnswer, call_with_retry, generate_answer  # noqa: E402
+from rag.generator import (LLMAnswer, OllamaClient, call_with_retry,  # noqa: E402
+                           generate_answer)
 from rag.pdf_loader import PDFError, extract_pages         # noqa: E402
 from rag.pipeline import answer_question                   # noqa: E402
 from rag.retriever import VectorIndex                      # noqa: E402
@@ -160,6 +162,26 @@ def test_no_retry_on_permanent_error():
     except Exception:
         pass
     assert len(calls) == 1 and waits == []      # wrong key: fail fast, no waiting
+
+
+def test_ollama_client_same_pipeline():
+    """Ollama answers go through the same JSON schema and citation checks as Gemini."""
+    sent = {}
+
+    class FakeOllama(OllamaClient):
+        def _post(self, payload):
+            sent.update(payload)
+            content = json.dumps({"found": True, "answer": "20 days per year.", "used_passages": [1],
+                                  "quote": "Employees get 20 days of paid vacation leave every year."})
+            return {"message": {"role": "assistant", "content": content}}
+
+    emb, idx = make_index()
+    r = answer_question("how many days of paid vacation leave", idx, emb,
+                        FakeOllama(model="llama3.2"), threshold=0.3)
+    assert r["status"] == "answered" and r["quote_verified"], r
+    assert [c["page"] for c in r["citations"]] == [4]
+    assert sent["model"] == "llama3.2" and sent["options"]["temperature"] == 0
+    assert sent["messages"][0]["role"] == "system" and "<passage" in sent["messages"][1]["content"]
 
 
 if __name__ == "__main__":
