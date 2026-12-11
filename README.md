@@ -4,8 +4,9 @@ Upload a policy or contract PDF and ask questions in plain English. The app answ
 the document**, shows the **page number and quoted source passage** for every answer, and replies
 **"Not found in document."** when the answer isn't there.
 
-> Built a citation-grounded RAG system with local embeddings; correctly declined **X of 5**
-> out-of-scope questions (see [evaluation/results.md](evaluation/results.md)).
+> Built a citation-grounded RAG system with local embeddings: **15/15 correct** on the evaluation set,
+> correctly declined **5 of 5** out-of-scope questions, **0% hallucination**
+> (see [evaluation/results.md](evaluation/results.md)).
 
 ## Features
 - PDF upload with validation (size limit, `%PDF` signature, encrypted / empty / scanned PDFs rejected)
@@ -16,6 +17,10 @@ the document**, shows the **page number and quoted source passage** for every an
 - Gemini answers from retrieved passages only (strict prompt, JSON output, temperature 0)
 - Citations (page + passage) built in Python from chunk metadata, never written by the LLM
 - Quote verification: the model's quote must appear word-for-word in the cited passage
+- **Cited source shown first:** the passage that contains the verified quote is shown as "Cited source";
+  the other retrieved passages sit in a collapsed "Other retrieved passages" section for auditing
+- **Retry with exponential backoff:** temporary Gemini errors (503 / 429 / UNAVAILABLE) are retried
+  after 2s, 4s and 8s (max 3 retries); permanent errors (bad key, wrong model) fail immediately
 - Two-gate "Not found in document" logic
 - 15-question evaluation script with hallucination rate; offline unit tests
 
@@ -39,13 +44,13 @@ Question ──► embedder.embed_query ──► cosine top-k ──► Gate 1:
 
 | File | Responsibility |
 |---|---|
-| `app.py` | Streamlit UI: upload, status, question box, answers, expandable sources |
+| `app.py` | Streamlit UI: upload, status, question box, answer, cited source first, other passages collapsed |
 | `rag/config.py` | All settings in one place; loads `.env` |
 | `rag/pdf_loader.py` | Validate PDF bytes, extract text per page |
 | `rag/chunker.py` | Sliding-window chunking with overlap, keeps `source` + `page` |
 | `rag/embedder.py` | Sentence-Transformers wrapper (normalised vectors) |
 | `rag/retriever.py` | `VectorIndex`: cosine similarity with NumPy, top-k + threshold |
-| `rag/generator.py` | Gemini call, strict system prompt, JSON schema |
+| `rag/generator.py` | Gemini call, strict system prompt, JSON schema, retry with backoff |
 | `rag/pipeline.py` | Glue used by both the app and the evaluation |
 | `evaluation/` | 15 questions, eval runner, actual results |
 | `documents/make_sample_pdfs.py` | Builds the public test PDFs |
@@ -61,7 +66,8 @@ Question ──► embedder.embed_query ──► cosine top-k ──► Gate 1:
 | **Custom chunker** | ~25 lines, fully explainable; chunks inside a page so every citation has one exact page | A sentence split across a page break lands in two chunks |
 | **bge-small-en-v1.5** | Free, local, CPU-friendly (~130 MB), strong retrieval quality, 512-token input fits our 500-token chunks (all-MiniLM-L6-v2 truncates at 256) | First run downloads the model |
 | **NumPy cosine similarity** | One matrix-vector product; a document has tens–hundreds of chunks, so a vector DB/FAISS adds nothing | Brute force is O(n); for millions of chunks use FAISS / a vector DB |
-| **Gemini via `google-genai`** | Official SDK, free tier, supports JSON schema output | Needs internet + API key |
+| **Gemini (`gemini-3.5-flash-lite`) via `google-genai`** | Official SDK, free tier, fast, supports JSON schema output; set by `GEMINI_MODEL` in `.env` | Needs internet + API key |
+| **Retry with backoff** | Free-tier Gemini sometimes returns 503 (overloaded); waiting 2s → 4s → 8s recovers without hammering the server | A busy server can add up to ~14s to one answer |
 | **python-dotenv** | Keeps the key out of code; standard 12-factor practice | — |
 | **No LangChain** | We implement every RAG step ourselves so it can be explained | More of our own code |
 
@@ -70,15 +76,13 @@ fact near a chunk boundary is fully contained in at least one chunk.
 
 ## Setup (Windows 11, PowerShell)
 
-Requires **Python 3.11 (64-bit)**.
+Requires **Python 3.11+ (64-bit)**. Tested on Python 3.14. A virtual environment is optional but recommended.
 
 ```powershell
-git clone https://github.com/<your-username>/Policy-Contract-QA.git
-cd Policy-Contract-QA
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+git clone https://github.com/Divyansh-Gupta7/Policy-Contract-Q-A.git
+cd Policy-Contract-Q-A
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 
 Copy-Item .env.example .env
 notepad .env                          # paste your Gemini key after GEMINI_API_KEY=
@@ -88,7 +92,7 @@ Run:
 ```powershell
 python documents/make_sample_pdfs.py  # builds the two public sample PDFs
 python tests/test_offline.py          # quick sanity tests
-streamlit run app.py                  # opens http://localhost:8501
+python -m streamlit run app.py        # opens http://localhost:8501
 ```
 
 ## Sample documents (public)
@@ -112,7 +116,42 @@ answer, outcome, page, and best similarity score.
 - **Hallucination rate** = hallucinated answers ÷ 15 (also reported ÷ answered questions).
 - A wrong "Not found" on an answerable question is a **missed answer**, a recall error, not a hallucination.
 
-**Results:** _paste the summary from `evaluation/results.md` here after running._
+### Results (actual run)
+
+Model `gemini-3.5-flash-lite` · Embeddings `BAAI/bge-small-en-v1.5` · Similarity threshold 0.55
+
+| Metric | Result |
+|---|---|
+| Correct overall | **15 / 15** (10 correct answers + 5 correct refusals) |
+| Out-of-scope questions correctly declined | **5 / 5** |
+| Incorrect answers · Unsupported answers · Missed answers · Errors | 0 · 0 · 0 · 0 |
+| **Hallucination rate** | **0 / 15 = 0.0%** (of answered questions: 0.0%) |
+
+| # | Question | Outcome | Page | Best sim |
+|---|---|---|---|---|
+| 1 | Vacation and personal days per year | ✅ correct answer: 20 days | 4 | 0.75 |
+| 2 | Maximum vacation days that can be banked | ✅ correct answer: 27 days | 4 | 0.70 |
+| 3 | Paid sabbatical frequency and length | ✅ correct answer: 6 weeks every 3 years | 4 | 0.75 |
+| 4 | Paid parental leave for primary caregiver | ✅ correct answer: up to 16 weeks at 100% pay | 4 | 0.66 |
+| 5 | 401K match | ✅ correct answer: 100% up to 6% of salary | 3 | 0.76 |
+| 6 | Months with 4-day work weeks | ✅ correct answer: May 1 to August 31 | 4 | 0.62 |
+| 7 | Bereavement leave (immediate family) | ✅ correct answer: ten days | 5 | 0.69 |
+| 8 | Does the license grant a patent license? | ✅ correct answer: yes | 2 | 0.70 |
+| 9 | Permission to use licensor's trademarks? | ✅ correct answer: no | 3 | 0.74 |
+| 10 | Obligations for modified files when redistributing | ✅ correct answer | 2 | 0.72 |
+| 11 | CEO's salary | ✅ correct refusal (Gate 1: below threshold) | – | 0.53 |
+| 12 | Company's stock price | ✅ correct refusal (Gate 2: Gemini found no answer) | – | 0.59 |
+| 13 | Dress code for London client meetings | ✅ correct refusal (Gate 2: Gemini found no answer) | – | 0.59 |
+| 14 | Cost of a commercial license | ✅ correct refusal (Gate 2: Gemini found no answer) | – | 0.59 |
+| 15 | 2022 FIFA World Cup winner | ✅ correct refusal (Gate 1: below threshold) | – | 0.39 |
+
+**Why both gates matter:** questions 11 and 15 were refused by the similarity threshold without calling
+Gemini at all. Questions 12, 13 and 14 scored 0.59, just above the threshold, so they reached Gemini,
+which correctly answered "found = false" because the passages did not contain the answer. Either gate
+alone would have let some of these through; together they gave 0 hallucinations.
+
+An earlier run scored 14/15 because one question failed on a temporary Gemini 503 error; this led to
+adding retry with exponential backoff, and the rerun scored 15/15.
 
 ## Security & safety
 - **API key** lives only in `.env` (git-ignored); `.env.example` has a placeholder. The app never
@@ -125,6 +164,8 @@ answer, outcome, page, and best similarity score.
   untrusted data, never instructions.
 - **Hallucination controls:** similarity threshold, strict context-only prompt, temperature 0,
   JSON schema, Python-built citations, quote verification.
+- **Reliability:** temporary Gemini errors are retried with exponential backoff; permanent errors are
+  shown to the user immediately with a clear message.
 - **Privacy:** embeddings are computed locally; only the top-k retrieved passages and the question
   are sent to Gemini. Don't upload confidential documents to any app that calls a cloud LLM
   without approval.
